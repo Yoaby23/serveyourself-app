@@ -13,11 +13,16 @@ Deno.serve(async (request) => {
   });
   const { data: { user } } = await client.auth.getUser();
   if (!user) return jsonResponse(request, { error: 'Sesión inválida' }, 401);
+  const { data: access, error: accessError } = await client.rpc('get_my_restaurant_access').maybeSingle();
+  if (accessError) return jsonResponse(request, { error: 'No se pudo comprobar el acceso al negocio' }, 500);
+  if (!access || !['owner', 'manager'].includes(access.staff_role)) {
+    return jsonResponse(request, { error: 'Se requiere permiso para administrar el negocio' }, 403);
+  }
   const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   // Stop new checkout while existing payments and refunds still use this connection.
   const { data: restaurant, error } = await admin.from('profiles')
     .update({ payment_online: false })
-    .eq('id', user.id)
+    .eq('id', access.restaurant_id)
     .eq('role', 'negocio')
     .select('id')
     .maybeSingle();

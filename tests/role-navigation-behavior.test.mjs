@@ -12,15 +12,15 @@ function appFor(page='pos.html'){
  return {app:window.serveYourself,nodes};
 }
 const roles={
- owner:{delivery_enabled:true,staff_role:'owner'},waiter:{staff_role:'waiter',can_create_orders:true},kitchen:{staff_role:'kitchen',can_view_kitchen:true},cashier:{staff_role:'cashier',can_close_accounts:true},manager:{staff_role:'manager',can_create_orders:true,can_close_accounts:true,can_manage_delivery:true},driver:{delivery_enabled:true,staff_role:'driver',can_deliver_orders:true}
+ owner:{delivery_enabled:true,staff_role:'owner'},waiter:{staff_role:'waiter',can_create_orders:true},kitchen:{staff_role:'kitchen',can_view_kitchen:true},cashier:{staff_role:'cashier',can_close_accounts:true},manager:{staff_role:'manager',delivery_enabled:true},driver:{delivery_enabled:true,staff_role:'driver',can_deliver_orders:true}
 };
 for(const [role,access] of Object.entries(roles))test(`${role}: bottom navigation is bounded, unique and all operational features honor permissions`,()=>{
  const {app,nodes}=appFor();const items=app.workBottomItems(access);const features=app.workFeatures(access);
  assert.ok(items.length>=3&&items.length<=5);assert.equal(new Set(items.map(item=>item.href)).size,items.length);
  assert.ok(items.some(item=>item.href==='funciones.html'));assert.ok(items.some(item=>item.href==='cuenta.html'));
- if(role!=='owner')assert.ok(!features.some(item=>['equipo.html','qr.html','inventario.html','admin.html?section=config'].includes(item.href)));
- if(!access.can_close_accounts&&role!=='owner')assert.ok(!features.some(item=>item.href==='caja.html'));
- if(!access.can_view_kitchen&&role!=='owner')assert.ok(!features.some(item=>item.href==='cocina.html'));
+ if(!['owner','manager'].includes(role))assert.ok(!features.some(item=>['equipo.html','qr.html','inventario.html','admin.html?section=config'].includes(item.href)));
+ if(!access.can_close_accounts&&!['owner','manager'].includes(role))assert.ok(!features.some(item=>item.href==='caja.html'));
+ if(!access.can_view_kitchen&&!['owner','manager'].includes(role))assert.ok(!features.some(item=>item.href==='cocina.html'));
  app.renderRestaurantNavigation(access);
  assert.match(nodes.get('sy-work-bottom-nav').innerHTML,/Cuenta/);
  assert.doesNotMatch(nodes.get('sy-work-bottom-nav').innerHTML,/dropdown|toggleRestaurantMenu|aria-expanded/);
@@ -28,6 +28,7 @@ for(const [role,access] of Object.entries(roles))test(`${role}: bottom navigatio
 });
 test('all owner functions remain reachable through the full-page hub',()=>{
  const {app}=appFor();const links=app.workFeatures(roles.owner).map(item=>item.href);
+ assert.deepEqual(app.workFeatures(roles.manager).map(item=>item.href),links);
  for(const target of ['pos.html','caja.html','cocina.html','delivery.html','equipo.html','inventario.html','reportes.html','clientes.html','qr.html','admin.html?section=productos','admin.html?section=config'])assert.ok(links.includes(target),target);
 });
 test('active route, dark kitchen navigation and customer detail links remain accessible',()=>{

@@ -1,4 +1,4 @@
-/* Owner-only settings reuse the profile and its existing image storage policy. */
+/* Business settings and images use the selected restaurant. */
 window.BusinessSettings = (() => {
     const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
     const $=id=>document.getElementById(id);

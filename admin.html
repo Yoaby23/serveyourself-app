@@ -122,23 +122,16 @@
         });
 
         async function inicializarAdmin() {
-            const user = await window.serveYourself.requireUser();
-            if (!user) return;
-
-            const { data: profile, error } = await _supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', user.id)
-                .single();
-            if (error || !profile || profile.role !== 'negocio') {
-                alert('Esta sección es exclusiva para cuentas de negocio.');
-                const access=await window.serveYourself.getRestaurantAccess();
-                window.location.replace(window.serveYourself.restaurantHome(access));
+            const access = await window.serveYourself.requireRestaurantAccess(['owner']);
+            if (!access) return;
+            const { user, restaurant_id: restaurantId } = access;
+            const { data: profile, error } = await _supabase.rpc('get_restaurant_settings', { p_restaurant_id: restaurantId });
+            if (error || !profile) {
+                window.serveYourself.showAccessRetry('No se pudo cargar la configuración del negocio. Revisa la conexión y reintenta.');
                 return;
             }
-            currentRestaurantId = user.id;
+            currentRestaurantId = restaurantId;
             currentProfile = profile;
-            const access = await window.serveYourself.getRestaurantAccess();
             window.serveYourself.renderRestaurantNavigation(access);
             document.getElementById('biz-name-display').innerText = profile.business_name;
             document.getElementById('admin-email-display').innerText = user.email;
@@ -408,7 +401,7 @@
             try {
                 image=await BusinessSettings.uploadImage(_supabase,currentRestaurantId);
                 if(image)updates.avatar_url=image.url;
-                const {error}=await _supabase.from('profiles').update(updates).eq('id',currentRestaurantId).select('id').single();
+                const {error}=await _supabase.rpc('update_restaurant_settings', { p_restaurant_id: currentRestaurantId, p_values: updates });
                 if(error)throw error;
                 currentProfile={...currentProfile,...updates};
                 document.getElementById('biz-name-display').textContent=updates.business_name;

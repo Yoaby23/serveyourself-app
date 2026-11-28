@@ -148,9 +148,13 @@ window.serveYourself = {
         throw created.error;
     },
 
+    canManageRestaurant(access) {
+        return ['owner', 'manager'].includes(access?.staff_role);
+    },
+
     restaurantHome(access) {
         if (!access) return 'menu.html';
-        if (access.staff_role === 'owner') return 'funciones.html';
+        if (this.canManageRestaurant(access)) return 'funciones.html';
         if (access.staff_role === 'cashier' && access.can_close_accounts) return 'caja.html';
         if (access.staff_role === 'kitchen' && access.can_view_kitchen) return 'cocina.html';
         if (access.staff_role === 'waiter' && access.can_create_orders) return 'pos.html';
@@ -172,7 +176,8 @@ window.serveYourself = {
         if (!user) return null;
         try {
             const access = await this.getRestaurantAccess();
-            if (!access || !allowedRoles.includes(access.staff_role)) {
+            if (!access || (!allowedRoles.includes(access.staff_role) &&
+                !(allowedRoles.includes('owner') && this.canManageRestaurant(access)))) {
                 alert('Tu cuenta no tiene permiso para entrar a esta sección.');
                 window.location.replace(this.restaurantDeniedDestination(access));
                 return null;
@@ -189,7 +194,7 @@ window.serveYourself = {
         if (!user) return null;
         try {
             const access = await this.getRestaurantAccess();
-            const allowed = access?.staff_role === 'owner' || Boolean(access?.[permission]);
+            const allowed = this.canManageRestaurant(access) || Boolean(access?.[permission]);
             if (!allowed) {
                 alert('Tu cuenta no tiene permiso para entrar a esta sección.');
                 window.location.replace(this.restaurantDeniedDestination(access));
@@ -270,14 +275,14 @@ window.serveYourself = {
 
     workFeatures(access) {
         if (!access) return [];
-        const owner = access.staff_role === 'owner';
+        const canManage = this.canManageRestaurant(access);
         const features = [];
-        if (owner) features.push({ href: 'admin.html?section=productos', label: 'Productos', icon: 'products', description: 'Administra tu menú y disponibilidad.' });
-        if (owner || access.can_create_orders) features.push({ href: 'pos.html', label: 'Meseros', icon: 'orders', description: 'Mesas, cuentas abiertas y nuevas rondas.' });
-        if (owner || access.can_close_accounts) features.push({ href: 'caja.html', label: 'Caja', icon: 'cash', description: 'Cobros, turnos y cuentas.' });
-        if (owner || access.can_view_kitchen) features.push({ href: 'cocina.html', label: 'Cocina', icon: 'kitchen', description: 'Prepara y entrega comandas.' });
-        if (access.delivery_enabled && (owner || access.can_manage_delivery)) features.push({ href: 'delivery.html', label: 'Delivery', icon: 'delivery', description: 'Despacho, repartidores y entregas.' });
-        if (owner) features.push(
+        if (canManage) features.push({ href: 'admin.html?section=productos', label: 'Productos', icon: 'products', description: 'Administra tu menú y disponibilidad.' });
+        if (canManage || access.can_create_orders) features.push({ href: 'pos.html', label: 'Meseros', icon: 'orders', description: 'Mesas, cuentas abiertas y nuevas rondas.' });
+        if (canManage || access.can_close_accounts) features.push({ href: 'caja.html', label: 'Caja', icon: 'cash', description: 'Cobros, turnos y cuentas.' });
+        if (canManage || access.can_view_kitchen) features.push({ href: 'cocina.html', label: 'Cocina', icon: 'kitchen', description: 'Prepara y entrega comandas.' });
+        if (access.delivery_enabled && (canManage || access.can_manage_delivery)) features.push({ href: 'delivery.html', label: 'Delivery', icon: 'delivery', description: 'Despacho, repartidores y entregas.' });
+        if (canManage) features.push(
             { href: 'equipo.html', label: 'Personal y mesas', icon: 'people', description: 'Invitaciones, permisos y salón.' },
             { href: 'inventario.html', label: 'Estaciones', icon: 'kitchen', description: 'Crea categorías del menú y organiza las estaciones de cocina.' },
             { href: 'reportes.html', label: 'Reportes', icon: 'chart', description: 'Ventas y resultados del restaurante.' },
