@@ -18,8 +18,11 @@ Deno.serve(async (request) => {
     });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return jsonResponse(request, { error: 'Sesión inválida' }, 401);
-    const { data: profile } = await userClient.from('profiles').select('role').eq('id', user.id).single();
-    if (profile?.role !== 'negocio') return jsonResponse(request, { error: 'Cuenta de negocio requerida' }, 403);
+    const { data: access, error: accessError } = await userClient.rpc('get_my_restaurant_access').maybeSingle();
+    if (accessError) throw new Error('No se pudo comprobar el acceso al negocio');
+    if (!access || !['owner', 'manager'].includes(access.staff_role)) {
+      return jsonResponse(request, { error: 'Se requiere permiso para administrar el negocio' }, 403);
+    }
 
     const clientId = Deno.env.get('MERCADO_PAGO_CLIENT_ID');
     const redirectUri = Deno.env.get('MERCADO_PAGO_REDIRECT_URI');
@@ -30,7 +33,7 @@ Deno.serve(async (request) => {
     const challenge = base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: stateRow, error } = await admin.from('mercado_pago_oauth_states')
-      .insert({ restaurant_id: user.id, code_verifier: verifier })
+      .insert({ restaurant_id: access.restaurant_id, requested_by: user.id, code_verifier: verifier })
       .select('state')
       .single();
     if (error || !stateRow) throw new Error('No se pudo iniciar la conexión');

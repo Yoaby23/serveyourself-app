@@ -6,8 +6,8 @@ const db=window.serveYourself.supabase,esc=window.serveYourself.escapeHtml;let a
 async function init(){
     access=await window.serveYourself.requireRestaurantAccess(['owner']);if(!access)return;
     window.serveYourself.renderRestaurantNavigation(access);
-    const {data,error}=await db.from('profiles').select('timezone').eq('id',access.restaurant_id).single();
-    if(error)return alert('No se pudo cargar la zona horaria del restaurante.');
+    const {data,error}=await db.from('public_restaurants').select('timezone').eq('id',access.restaurant_id).single();
+    if(error || !data)return alert('No se pudo cargar la zona horaria del restaurante.');
     reportTimezone=data.timezone||'America/Mexico_City';
     const now=new Date(),past=new Date(now);past.setUTCDate(past.getUTCDate()-30);
     document.getElementById('date-to').value=SYRuntime.dateInZone(now,reportTimezone);

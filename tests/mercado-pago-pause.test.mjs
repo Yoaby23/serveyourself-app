@@ -7,7 +7,7 @@ import { stripTypeScriptTypes } from 'node:module';
 const source = readFileSync(new URL('../supabase/functions/mercado-pago-disconnect/index.ts', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '');
 
-function setup(restaurant, user = { id: 'merchant' }) {
+function setup(restaurant, user = { id: 'merchant' }, access = restaurant && { staff_role: 'owner', restaurant_id: restaurant.id }) {
     const changes = [];
     let handler;
     const query = {
@@ -20,7 +20,8 @@ function setup(restaurant, user = { id: 'merchant' }) {
     vm.runInNewContext(stripTypeScriptTypes(source), {
         Deno: { env: { get: name => name }, serve: fn => { handler = fn; } },
         createClient: (_url, key) => key === 'SUPABASE_ANON_KEY'
-            ? { auth: { getUser: async () => ({ data: { user } }) } }
+            ? { auth: { getUser: async () => ({ data: { user } }) },
+                rpc: name => { assert.equal(name, 'get_my_restaurant_access'); return { maybeSingle: async () => ({ data: access }) }; } }
             : { from: table => { assert.equal(table, 'profiles'); return query; } },
         jsonResponse: (_request, body, status = 200) => Response.json(body, { status })
     });
@@ -48,4 +49,14 @@ test('pausing checkout requires an authenticated restaurant', async () => {
     const noSession = setup(null, null);
     assert.equal((await noSession.pause()).status, 401);
     assert.deepEqual(noSession.changes, []);
+});
+
+test('manager pauses only the assigned restaurant and ordinary staff are denied', async () => {
+    const actor = { id: 'employee' };
+    const manager = setup({ id: 'merchant' }, actor, { staff_role: 'manager', restaurant_id: 'merchant' });
+    assert.equal((await manager.pause()).status, 200);
+    assert.ok(manager.changes.some(change => change.join(':') === 'filter:id:merchant'));
+    const waiter = setup({ id: 'merchant' }, actor, { staff_role: 'waiter', restaurant_id: 'merchant' });
+    assert.equal((await waiter.pause()).status, 403);
+    assert.deepEqual(waiter.changes, []);
 });

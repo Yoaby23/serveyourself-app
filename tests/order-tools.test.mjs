@@ -21,7 +21,8 @@ test('split rejects fractional and negative quantities and invalid account count
 test('delivery navigation follows the enabled business service even for owners',()=>{
  const appSource=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const method=appSource.slice(appSource.indexOf('    workFeatures(access)'),appSource.indexOf('    workBottomItems(access)')).trim().replace(/,$/,'');
- const app=vm.runInNewContext('({'+method+'})');
+ const administrator=appSource.slice(appSource.indexOf('    canManageRestaurant(access)'),appSource.indexOf('    restaurantHome(access)'));
+ const app=vm.runInNewContext('({'+administrator+method+'})');
  assert.equal(app.workFeatures({staff_role:'owner',delivery_enabled:false}).some(x=>x.href==='delivery.html'),false);
  assert.equal(app.workFeatures({staff_role:'owner',delivery_enabled:true}).some(x=>x.href==='delivery.html'),true);
 });

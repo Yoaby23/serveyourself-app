@@ -25,9 +25,16 @@ Deno.serve(async (request) => {
       .eq('state', state)
       .is('consumed_at', null)
       .gt('expires_at', now)
-      .select('restaurant_id, code_verifier')
+      .select('restaurant_id, requested_by, code_verifier')
       .single();
     if (!stateRow) return redirect(appUrl, 'invalid_state');
+    if (stateRow.requested_by && stateRow.requested_by !== stateRow.restaurant_id) {
+      const { data: membership } = await admin.from('restaurant_staff').select('id')
+        .eq('restaurant_id', stateRow.restaurant_id).eq('user_id', stateRow.requested_by)
+        .eq('staff_role', 'manager').eq('is_active', true).maybeSingle();
+      if (!membership) return redirect(appUrl, 'invalid_state');
+    }
+
 
     const tokenResponse = await fetch('https://api.mercadopago.com/oauth/token', {
       method: 'POST',
