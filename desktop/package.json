@@ -1,7 +1,7 @@
 {
   "name": "serveyourself-desktop",
   "productName": "ServeYourself",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "ServeYourself para Windows",
   "main": "main.cjs",
@@ -16,7 +16,7 @@
   "build": {
     "appId": "mx.serveyourself.desktop",
     "artifactName": "ServeYourself-${version}-Windows-x64.exe",
-    "files": ["main.cjs", "preload.cjs", "auth.cjs", "web/**/*"],
+    "files": ["main.cjs", "preload.cjs", "auth.cjs", "update.cjs", "web/**/*"],
     "directories": { "output": "out" },
     "win": { "icon": "web/app-icon-512.png" },
     "nsis": { "oneClick": false, "perMachine": false, "createDesktopShortcut": true }

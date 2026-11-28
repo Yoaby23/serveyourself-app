@@ -30,6 +30,11 @@
     }
 
     window.serveYourselfAndroid = {
+        async getAppInfo() {
+            const { id, version } = await plugins.App.getInfo();
+            return id === 'mx.serveyourself.app' ? { platform: 'android', version } : null;
+        },
+        installUpdate: release => plugins.ServeYourself.installUpdate(release),
         async authStart(value) {
             const destination = destinationFor(value);
             const path = '/' + crypto.randomUUID();

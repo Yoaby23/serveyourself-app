@@ -1,6 +1,8 @@
 const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
-const { readFile, readdir, writeFile } = require('node:fs/promises');
+const { readFile, readdir, rm, writeFile } = require('node:fs/promises');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { prepareWindowsUpdate } = require('./update.cjs');
 const { SITE, BACKEND, createAuthReceiver } = require('./auth.cjs');
 
 const smokeResult = process.argv.find(flag => flag.startsWith('--desktop-smoke='))?.slice('--desktop-smoke='.length);
@@ -15,6 +17,8 @@ const headers = {
     'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Content-Type-Options': 'nosniff'
 };
 let window;
+let updating = false;
+const updateCache = () => path.join(app.getPath('userData'), 'update-download');
 const auth = createAuthReceiver(url => {
     if (!window || window.isDestroyed()) return;
     window.loadURL(url).catch(() => {});
@@ -51,6 +55,7 @@ async function configureSession(desktopSession) {
 }
 
 async function start() {
+    await rm(updateCache(), { recursive: true, force: true }).catch(() => {});
     const desktopSession = session.fromPartition('persist:serveyourself');
     await configureSession(desktopSession);
     window = new BrowserWindow({
@@ -79,7 +84,8 @@ async function start() {
                 '/menu-publico.html', '/admin.html', '/reportes.html', '/repartidor.html', '/vendor/supabase.js'];
             const responses = await Promise.all(routes.map(route => fetch(route)));
             const ready = window.serveYourselfDesktop && window.serveYourself?.supabase && responses.every(response => response.ok);
-            if (!ready) return false;
+            if (!ready || (await window.serveYourselfDesktop.getAppInfo()).platform !== 'windows' ||
+                typeof window.serveYourselfDesktop.installUpdate !== 'function') return false;
             const catalog = await window.serveYourself.supabase.from('public_restaurants').select('id').limit(1);
             return !catalog.error && location.origin === ${JSON.stringify(SITE)} &&
                 window.serveYourself.supabase.supabaseUrl === ${JSON.stringify(BACKEND)};
@@ -90,6 +96,28 @@ async function start() {
     }
 }
 
+ipcMain.handle('desktop:app-info', event => { trusted(event); return { platform: 'windows', version: app.getVersion() }; });
+ipcMain.handle('desktop:install-update', async (event, release) => {
+    trusted(event);
+    if (process.platform !== 'win32' || !app.isPackaged) throw new Error('La actualización requiere el instalador de Windows.');
+    if (updating) throw new Error('Ya se está preparando una actualización.');
+    updating = true;
+    let installer;
+    try {
+        installer = await prepareWindowsUpdate(release, app.getVersion(), updateCache());
+        // Update the existing per-user NSIS installation, then reopen the app.
+        await new Promise((resolve, reject) => {
+            const child = spawn(installer, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true });
+            child.once('error', reject);
+            child.once('spawn', () => { child.unref(); resolve(); });
+        });
+        app.quit();
+    } catch (error) {
+        if (installer) await rm(path.dirname(installer), { recursive: true, force: true }).catch(() => {});
+        updating = false;
+        throw error;
+    }
+});
 ipcMain.handle('desktop:auth-start', (event, destination) => { trusted(event); return auth.begin(destination); });
 ipcMain.handle('desktop:auth-open', (event, url) => {
     trusted(event);

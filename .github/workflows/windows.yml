@@ -40,6 +40,20 @@ jobs:
           if ($app.ExitCode -ne 0 -or !(Test-Path $result) -or (Get-Content $result) -ne 'OK') {
             throw 'Falló el arranque, la apertura de pantallas o la lectura del catálogo'
           }
+      - name: Verificar que el instalador de actualización reabra la aplicación
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem desktop/out/ServeYourself-*-Windows-x64.exe | Select-Object -First 1
+          $appPath = Join-Path $env:RUNNER_TEMP 'ServeYourself\ServeYourself.exe'
+          $upgrade = Start-Process -FilePath $installer.FullName -ArgumentList "--updated /S --force-run" -PassThru
+          if (!$upgrade.WaitForExit(60000) -or $upgrade.ExitCode -ne 0) { throw 'Falló la actualización silenciosa' }
+          $app = $null
+          for ($attempt = 0; $attempt -lt 15 -and !$app; $attempt++) {
+            $app = Get-Process -Name ServeYourself -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $appPath }
+            if (!$app) { Start-Sleep -Seconds 1 }
+          }
+          if (!$app) { throw 'El instalador no reabrió la aplicación en la ruta existente' }
+          $app | Stop-Process
       - uses: actions/upload-artifact@v4
         with:
           name: ServeYourself-Windows-x64

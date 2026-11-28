@@ -359,6 +359,10 @@ window.serveYourself = {
     },
 
     async installApp() {
+        if (window.serveYourselfNative?.installUpdate) {
+            const { checkNativeUpdate } = await import('./app-updates.js');
+            return checkNativeUpdate(window.serveYourselfNative, true);
+        }
         const { userAgent = '', platform = '', maxTouchPoints = 0, userAgentData } = window.navigator;
         const platforms = `${userAgentData?.platform || ''} ${platform}`;
         const isiOS = /iPhone|iPad|iPod/i.test(userAgent) ||
@@ -519,7 +523,26 @@ if (!document.querySelector('link[rel="apple-touch-icon"]')) {
     document.head.appendChild(appleIcon);
 }
 if (!window.serveYourselfNative && 'serviceWorker' in navigator && location.protocol === 'https:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    window.addEventListener('load', async () => {
+        try {
+            const registration = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+            if (window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches) {
+                const { watchWebUpdate } = await import('./app-updates.js');
+                watchWebUpdate(navigator.serviceWorker, registration);
+            }
+        } catch {}
+    });
+}
+if (window.serveYourselfNative?.installUpdate) {
+    const checkUpdate = () => import('./app-updates.js')
+        .then(({ checkNativeUpdate }) => checkNativeUpdate(window.serveYourselfNative)).catch(() => {});
+    window.addEventListener('load', () => {
+        document.querySelectorAll('[data-sy-install]').forEach(button => {
+            button.textContent = 'Buscar actualizaciones';
+        });
+        checkUpdate();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 }
 window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();

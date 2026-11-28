@@ -1525,3 +1525,8 @@ html.sy-cart-open,html.sy-cart-open body{overflow:hidden;overscroll-behavior:non
 .sy-shift-detail details { border-bottom: 1px solid currentColor; padding: .65rem 0; }
 .sy-shift-detail summary { cursor: pointer; font-weight: 700; }
 .sy-shift-detail li { display: flex; gap: 1rem; justify-content: space-between; padding: .35rem 0; }
+
+.sy-app-update { position: fixed; z-index: 1100; top: calc(env(safe-area-inset-top, 0px) + .75rem); right: .75rem; width: min(24rem, calc(100% - 1.5rem)); padding: 1rem; border: 1px solid var(--theme-border); border-radius: 1rem; color: var(--theme-text); background: var(--theme-surface); box-shadow: 0 10px 30px #0f172a26; }
+.sy-app-update p { margin: 0 0 .75rem; font-weight: 700; }
+.sy-app-update div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sy-app-update button:disabled { opacity: .65; }

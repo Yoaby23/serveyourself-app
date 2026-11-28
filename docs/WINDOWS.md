@@ -11,6 +11,12 @@ El instalador x64 incluye las pantallas del mismo repositorio, con los recursos 
 
 La compilación de prueba se genera sin certificado de firma. Firma el instalador antes de distribuirlo ampliamente.
 
+## Actualizar desde el programa
+
+A partir de la versión 0.3.0, ServeYourself avisa al abrirse si hay una versión estable más reciente. Al pulsar **Actualizar**, descarga y verifica el instalador en segundo plano, actualiza la instalación existente y vuelve a abrir el programa.
+
+Publica el instalador con la etiqueta `windows-vX.Y.Z` y el nombre `ServeYourself-X.Y.Z-Windows-x64.exe` en GitHub Releases. Conserva el identificador de escritorio y la configuración NSIS. Para incorporar el mecanismo a una instalación anterior a 0.3.0, ejecuta una vez el instalador de 0.3.0 encima de la instalación existente.
+
 ## Inicio de sesión con Google y contraseña olvidada
 
 En **Supabase → Authentication → URL Configuration → Redirect URLs**, agrega `http://127.0.0.1:47853/serveyourself/*` a las URL permitidas. Conserva las entradas vigentes de la versión web. El programa abre Google en el navegador predeterminado y recibe el código en el equipo mediante una ruta de un solo uso con PKCE. Para restablecer la contraseña, solicita el correo desde el programa y déjalo abierto mientras usas el enlace en esa misma PC.
