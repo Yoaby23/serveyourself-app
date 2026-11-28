@@ -387,8 +387,8 @@ window.serveYourself = {
             const platformName = android ? 'Android' : 'Windows';
             const releases = 'https://github.com/Yoaby23/serveyourself-app/releases/download/';
             const url = releases + (android
-                ? 'android-v0.3.0/ServeYourself-Android-0.3.0.apk'
-                : 'windows-v0.3.0/ServeYourself-0.3.0-Windows-x64.exe');
+                ? 'android-v0.3.1/ServeYourself-Android-0.3.1.apk'
+                : 'windows-v0.3.1/ServeYourself-0.3.1-Windows-x64.exe');
             const steps = android
                 ? 'Abre el APK desde Descargas. Si Android te pide permiso para instalar desde el navegador o la app de archivos, autoriza esa fuente y toca Instalar. Si ya tienes el APK anterior de ServeYourself, toca Actualizar.'
                 : 'En tu PC con Windows de 64 bits, abre el archivo .exe desde Descargas y sigue el asistente. Después abre ServeYourself desde el menú Inicio.';
