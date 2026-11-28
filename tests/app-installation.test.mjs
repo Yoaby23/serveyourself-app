@@ -45,14 +45,14 @@ for (const navigator of [{ userAgent: 'iPhone' }, { platform: 'MacIntel', maxTou
 test('Android descarga el APK y muestra los pasos aun con agente de escritorio', async () => {
     const result = await install({ navigator: { userAgent: 'X11; Linux x86_64', userAgentData: { platform: 'Android' } } });
     assert.deepEqual(result.events, ['instructions', 'download']);
-    assert.match(result.html, /android-v0\.1\.0\/ServeYourself-Android-0\.1\.0\.apk/);
+    assert.match(result.html, /android-v0\.3\.0\/ServeYourself-Android-0\.3\.0\.apk/);
     assert.match(result.html, /Descargas.*Actualizar/);
 });
 
 test('Windows descarga el ejecutable y muestra cómo iniciar el programa', async () => {
     const result = await install({ navigator: { platform: 'Win32' } });
     assert.deepEqual(result.events, ['instructions', 'download']);
-    assert.match(result.html, /windows-v0\.2\.0\/ServeYourself-0\.2\.0-Windows-x64\.exe/);
+    assert.match(result.html, /windows-v0\.3\.0\/ServeYourself-0\.3\.0-Windows-x64\.exe/);
     assert.match(result.html, /menú Inicio/);
 });
 
