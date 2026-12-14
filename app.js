@@ -558,6 +558,8 @@ async function showInstalledPermissions(afterInstall = false) {
     if (window.serveYourselfAndroid) return;
     const installed = afterInstall || window.navigator?.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
     if (!installed) return;
+    const ios = navigator.standalone === true || /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (ios && !navigator.geolocation) return;
 
     const locationKey = 'sy-location-permission-granted';
     const dismissedKey = 'sy-installed-permissions-dismissed';
@@ -570,7 +572,8 @@ async function showInstalledPermissions(afterInstall = false) {
             else window.localStorage.removeItem(locationKey);
         } catch {}
     }
-    if (remembered(dismissedKey)) return;
+    const dismissed = () => !ios && remembered(dismissedKey);
+    if (dismissed()) return;
     const existing = document.getElementById('installed-permissions');
     if (existing) {
         await existing.recheckPermissions();
@@ -581,6 +584,7 @@ async function showInstalledPermissions(afterInstall = false) {
     let locationPermission, notificationPermission;
     let disposed = false, requestingLocation = false, requestingPush = false;
     let locationMessage = '', pushMessage = '';
+    let locationTimer;
     let permissionCheck = 0;
     async function readPermissions() {
         const check = ++permissionCheck;
@@ -590,7 +594,10 @@ async function showInstalledPermissions(afterInstall = false) {
             Promise.resolve().then(() => navigator.permissions?.query({name})).catch(() => undefined),
             limit
         ]);
-        const [location, notification] = await Promise.all([query('geolocation'), query('notifications')]);
+        const [location, notification] = await Promise.all([
+            query('geolocation'),
+            ios ? undefined : query('notifications')
+        ]);
         clearTimeout(timer);
         if (disposed || check !== permissionCheck) return;
         locationPermission = location;
@@ -606,14 +613,20 @@ async function showInstalledPermissions(afterInstall = false) {
             (window.Notification.permission === 'granted' || notificationPermission?.state === 'granted');
     }
     await readPermissions();
-    if (notificationsAllowed() && locationAllowed) return;
-    if (remembered(dismissedKey) || document.getElementById('installed-permissions')) return;
+    if (locationAllowed && (ios || notificationsAllowed())) return;
+    if (dismissed() || document.getElementById('installed-permissions')) return;
 
-    const dialog = document.createElement('dialog');
-    if (typeof dialog.showModal !== 'function') return;
-    dialog.id = 'installed-permissions';
-    dialog.setAttribute('aria-labelledby', 'installed-permissions-title');
-    dialog.innerHTML = `
+    const panel = document.createElement(ios ? 'aside' : 'dialog');
+    if (!ios && typeof panel.showModal !== 'function') return;
+    panel.id = 'installed-permissions';
+    panel.setAttribute('aria-labelledby', 'installed-permissions-title');
+    panel.innerHTML = ios ? `
+        <button type="button" data-permission="location">
+            <span id="installed-permissions-title">Ubicación desactivada</span>
+            <span>Permitir ubicación</span>
+        </button>
+        <p role="status" aria-live="polite" hidden></p>
+    ` : `
         <h2 id="installed-permissions-title">Prepara tu app</h2>
         <p>Activa las notificaciones sobre tus pedidos y permite usar tu ubicación cuando la necesites. Puedes seguir usando la app y configurarlos más tarde.</p>
         <button type="button" data-permission="push">Activar notificaciones</button>
@@ -621,29 +634,32 @@ async function showInstalledPermissions(afterInstall = false) {
         <p role="status" aria-live="polite"></p>
         <button type="button" data-finish>Ahora no</button>
     `;
-    const push = dialog.querySelector('[data-permission="push"]');
-    const geo = dialog.querySelector('[data-permission="location"]');
-    const status = dialog.querySelector('[role="status"]');
+    const push = ios ? null : panel.querySelector('[data-permission="push"]');
+    const geo = panel.querySelector('[data-permission="location"]');
+    const status = panel.querySelector('[role="status"]');
 
     function refresh() {
         if (disposed) return;
         const notifications = notificationsAllowed();
-        push.hidden = notifications || !window.Notification;
-        push.disabled = requestingPush;
+        if (push) {
+            push.hidden = notifications || !window.Notification;
+            push.disabled = requestingPush;
+        }
         geo.hidden = locationAllowed || !navigator.geolocation;
         geo.disabled = requestingLocation;
-        if (notifications && locationAllowed) {
-            dialog.close();
+        if (locationAllowed && (ios || notifications)) {
+            if (ios) cleanUp();
+            else panel.close();
             return;
         }
 
-        const locationStatus = locationPermission?.state === 'denied'
+        const locationStatus = locationMessage || (!ios && locationPermission?.state === 'denied'
             ? 'Revisa el permiso de ubicación de la app en los ajustes del dispositivo.'
-            : locationMessage;
+            : '');
         const pushStatus = window.Notification?.permission === 'denied'
             ? 'Revisa el permiso de notificaciones en los ajustes del dispositivo.'
             : pushMessage;
-        status.textContent = [!locationAllowed && locationStatus, !notifications && pushStatus].filter(Boolean).join(' ');
+        status.textContent = [!locationAllowed && locationStatus, !ios && !notifications && pushStatus].filter(Boolean).join(' ');
         status.hidden = !status.textContent;
     }
 
@@ -664,9 +680,9 @@ async function showInstalledPermissions(afterInstall = false) {
         refresh();
     }
     const onVisibility = () => { if (document.visibilityState !== 'hidden') recheck(); };
-    dialog.recheckPermissions = recheck;
+    panel.recheckPermissions = recheck;
 
-    push.onclick = async () => {
+    if (push) push.onclick = async () => {
         if (disposed || requestingPush || !window.Notification) return;
         requestingPush = true;
         pushMessage = '';
@@ -693,28 +709,37 @@ async function showInstalledPermissions(afterInstall = false) {
         locationMessage = 'Solicitando ubicación…';
         refresh();
 
-        function onLocationGranted() {
-            if (disposed) return;
+        let finished = false;
+        function finishRequest() {
+            if (disposed || finished) return false;
+            finished = true;
+            clearTimeout(locationTimer);
             requestingLocation = false;
+            return true;
+        }
+        function onLocationGranted() {
+            if (!finishRequest()) return;
             locationAllowed = true;
             rememberLocation(true);
             refresh();
         }
         async function onLocationError(error) {
-            if (disposed) return;
+            if (!finishRequest()) return;
             if (error?.code === 1) {
                 locationAllowed = false;
                 rememberLocation(false);
-                locationMessage = 'Revisa el permiso de ubicación de la app en los ajustes del dispositivo.';
+                locationMessage = ios
+                    ? 'Si iOS no muestra el permiso, revisa Localización en los ajustes del dispositivo.'
+                    : 'Revisa el permiso de ubicación de la app en los ajustes del dispositivo.';
             } else {
                 locationMessage = 'No se pudo obtener tu ubicación. Puedes intentarlo de nuevo.';
             }
-            requestingLocation = false;
             refresh();
             if (error?.code !== 1) await recheck();
         }
 
         // Request directly from the tap, even when Permissions API is unavailable.
+        if (ios) locationTimer = setTimeout(() => onLocationError({code: 3}), 12000);
         try {
             navigator.geolocation.getCurrentPosition(onLocationGranted, onLocationError, {
                 enableHighAccuracy: false,
@@ -726,29 +751,38 @@ async function showInstalledPermissions(afterInstall = false) {
         }
     };
 
-    function dismiss() {
-        try { window.localStorage.setItem(dismissedKey, '1'); } catch {}
-        dialog.close();
-    }
-    dialog.querySelector('[data-finish]').onclick = dismiss;
-    dialog.addEventListener('cancel', event => {
-        event.preventDefault();
-        dismiss();
-    });
-    dialog.addEventListener('close', () => {
+    function cleanUp() {
         disposed = true;
+        clearTimeout(locationTimer);
         window.removeEventListener('focus', recheck);
         window.removeEventListener('pageshow', recheck);
         document.removeEventListener?.('visibilitychange', onVisibility);
         stopObservingPermissions();
-        dialog.remove();
-    });
+        panel.remove();
+    }
+    if (!ios) {
+        function dismiss() {
+            try { window.localStorage.setItem(dismissedKey, '1'); } catch {}
+            panel.close();
+        }
+        panel.querySelector('[data-finish]').onclick = dismiss;
+        panel.addEventListener('cancel', event => {
+            event.preventDefault();
+            dismiss();
+        });
+        panel.addEventListener('close', cleanUp);
+    }
     window.addEventListener('focus', recheck);
     window.addEventListener('pageshow', recheck);
     document.addEventListener?.('visibilitychange', onVisibility);
     observePermissions();
-    document.body.appendChild(dialog);
-    dialog.showModal();
+    if (ios) {
+        panel.className = 'no-print';
+        document.body.prepend(panel);
+    } else {
+        document.body.appendChild(panel);
+        panel.showModal();
+    }
     refresh();
 }
 window.addEventListener('load', () => showInstalledPermissions());

@@ -33,7 +33,8 @@ test('la app instalada puede activar ambos permisos desde el aviso', async () =>
   };
   const navigator = {standalone: false, geolocation: {getCurrentPosition(ok) { locations++; ok(); }}};
   const Notification = {permission: 'default', async requestPermission() { pushes++; Notification.permission='granted'; return 'granted'; }};
-  const window = {navigator, Notification, addEventListener() {}, removeEventListener() {}, serveYourself: {}, localStorage: {
+  let installed = false;
+  const window = {navigator, Notification, matchMedia: () => ({matches: installed}), addEventListener() {}, removeEventListener() {}, serveYourself: {}, localStorage: {
     getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)
   }};
   const document = {getElementById() {}, createElement: () => dialog, body: {appendChild() {}}};
@@ -41,7 +42,7 @@ test('la app instalada puede activar ambos permisos desde el aviso', async () =>
   const show = vm.runInNewContext('(' + source.slice(start, source.indexOf("window.addEventListener('load'", start)) + ')', {window, document, navigator, Notification, setTimeout, clearTimeout});
   await show();
   assert.equal(dialogs, 0);
-  navigator.standalone = true;
+  installed = true;
   await show();
   assert.deepEqual([dialogs, pushes, locations], [1, 0, 0]);
   await nodes.get('[data-permission="push"]').onclick();

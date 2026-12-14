@@ -1202,6 +1202,11 @@ body.sy-restaurant-menu.sy-has-cart { padding-bottom: calc(var(--sy-bottom-nav-h
 #installed-permissions p { margin:.75rem 0; color:#475569; font-size:.9rem; }
 #installed-permissions button { width:100%; margin-top:.5rem; padding:.8rem; border-radius:.8rem; background:#f1f5f9; font-weight:700; }
 #installed-permissions button[data-finish] { background:#0f172a; color:white; }
+aside#installed-permissions { width:min(calc(100% - 1.5rem),32rem); margin:max(.5rem,env(safe-area-inset-top)) auto .5rem; padding:0; border-radius:.85rem; }
+aside#installed-permissions button { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.25rem .75rem; min-height:44px; margin:0; padding:.65rem .85rem; text-align:left; }
+aside#installed-permissions button span + span { text-decoration:underline; }
+aside#installed-permissions button:disabled { opacity:.65; }
+aside#installed-permissions p { margin:.5rem .85rem .65rem; }
 
 .sy-setting-options {
     display: grid;
